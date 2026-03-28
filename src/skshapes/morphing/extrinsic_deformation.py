@@ -148,6 +148,7 @@ class ExtrinsicDeformation(BaseModel):
         else:
             path = [shape.copy() for _ in range(self.n_steps + 1)]
 
+        path_length = None
         if self.n_steps == 1:
             # If there is only one step, we can compute the transformation
             # directly without using the integrator as we do not need p_1
@@ -155,8 +156,10 @@ class ExtrinsicDeformation(BaseModel):
             points = shape.points + (K @ p)
             if return_path:
                 path[1].points = points
+                print("path_length only supported for n_steps > 1")
 
         else:
+            path_length = 0
             y_0 = (p, q) if points is None else (p, q, points)
             time = torch.linspace(0, final_time, self.n_steps + 1).to(p.device)
 
@@ -193,6 +196,10 @@ class ExtrinsicDeformation(BaseModel):
                     for i, m in enumerate(path):
                         m.points = path_q[i].clone()
 
+            diff = path_q - path_p
+            for i in range(self.n_steps + 1):
+                path_length += torch.linalg.norm(diff[i], dim=1).sum()
+
         morphed_shape = shape.copy()
         morphed_shape.points = points
 
@@ -208,6 +215,7 @@ class ExtrinsicDeformation(BaseModel):
             morphed_shape=morphed_shape,
             path=path,
             regularization=regularization,
+            path_length=path_length,
         )
 
     @typecheck
